@@ -1,0 +1,5 @@
+# 版本固定（2026-12-08 解析并通过 pip-audit 检查）；升级依赖时一并更新这里，并经架构师 Review（见 CODEOWNERS）
+fastapi==0.165.2
+uvicorn==0.56.0
+pytest==9.2.0
+httpx==0.29.0

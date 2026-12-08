@@ -1,0 +1,34 @@
+# AI-DLC 审批责任（PR 中改到这些路径时，自动请求对应团队 Review）
+# 注意：组织名 your-org 是占位符，platform/bootstrap/new_project.py 生成新项目时会自动替换为实际 org。
+# 如果不用 bootstrap 脚本、直接从模板创建仓库，请手工把下面的 your-org 替换为你的 org。
+# 规则自上而下匹配，后面的规则优先级更高。
+# 团队需要对仓库有 write 权限，CODEOWNERS 才会生效。
+
+# 兜底：下面没有单独列出的文件（根目录配置、文档等）→ 架构师
+*                                       @your-org/aidlc-architects
+
+# 自动化与仓库配置 → 架构师
+/.github/                               @your-org/aidlc-architects
+# 平台本身：AI 规则、skill、执行脚本与 prompt 的修改同样由架构师审批
+/AGENTS.md                              @your-org/aidlc-architects
+/aidlc/                                 @your-org/aidlc-architects
+/.kiro/                                 @your-org/aidlc-architects
+/.agents/                               @your-org/aidlc-architects
+/tools/                                 @your-org/aidlc-architects
+
+# Ideation 产物（立项分析）→ 业务发起人
+/aidlc-docs/*/ideation/                 @your-org/aidlc-business
+
+# Inception 需求产物 → PO
+/aidlc-docs/*/inception/requirements/   @your-org/aidlc-po
+
+# Inception 设计与 Bolt 计划 → 架构师 + PO
+/aidlc-docs/*/inception/design/         @your-org/aidlc-architects @your-org/aidlc-po
+
+# 应用代码与测试 → 开发负责人
+/app/                                   @your-org/aidlc-dev-leads
+/tests/                                 @your-org/aidlc-dev-leads
+
+# 依赖与构建配置 → 架构师（供应链变更：AI 的代码 PR 改到这里时，除开发负责人外还需要架构师批准）
+/requirements*.txt                      @your-org/aidlc-architects
+/pyproject.toml                         @your-org/aidlc-architects

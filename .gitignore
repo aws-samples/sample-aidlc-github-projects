@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+*.egg-info/
+.coverage
+htmlcov/
+
+# Node
+node_modules/
+
+# Secrets and local configuration (GitHub App private keys, env files)
+*.pem
+*.key
+.env
+.env.*
+!.env.example
+platform/env/*.json
+!platform/env/members.example.json
+
+# Editors / OS
+.DS_Store
+.idea/
+.vscode/

@@ -1,0 +1,40 @@
+# Third-party licenses
+
+This sample includes or references the following third-party content.
+
+## awslabs/aidlc-workflows (vendored, unmodified)
+
+- Location in this repository: `project-template/aidlc/upstream/v2.11.5/`
+- Source: <https://github.com/awslabs/aidlc-workflows>, tag `v2.11.5`
+  (commit `30d674ed196c7051222130ce344bf513c82eff2b`)
+- License: MIT No Attribution (MIT-0). The original license text is kept at
+  `project-template/aidlc/upstream/v2.11.5/LICENSE`.
+- The files are verbatim copies of a subset of the upstream repository (their git blob hashes match the upstream tree at
+  the commit above). `README.md` in that directory was added by this sample to describe provenance and usage; it is not
+  part of the upstream repository.
+- `project-template/aidlc/rules/aidlc-core.md` and `project-template/tools/prompts/*.md` are condensed adaptations
+  written for this sample, based on the upstream rules.
+
+## GitHub Actions used by the template workflows (not vendored)
+
+The workflows in `project-template/.github/workflows/` reference the following actions, pinned by full commit SHA.
+They are downloaded by GitHub Actions at run time and are not redistributed in this repository.
+
+| Action | Version | Commit SHA | License |
+|---|---|---|---|
+| `actions/checkout` | v5.1.0 | `fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09` | MIT |
+| `actions/setup-python` | v6.3.0 | `ece7cb06caefa5fff74198d8649806c4678c61a1` | MIT |
+| `actions/create-github-app-token` | v2.2.2 | `fee1f7d63c2ff003460e3d139729b119787bc349` | MIT |
+| `actions/github-script` | v8.0.0 | `ed597411d8f924073f98dfc5c65a23a2325f34cd` | MIT |
+
+## Python packages used by the example application (not vendored)
+
+`project-template/requirements.txt` pins the packages installed at build time. They are installed from PyPI and are not
+redistributed in this repository; each package is distributed under its own license.
+
+| Package | Version | License |
+|---|---|---|
+| `fastapi` | 0.165.2 | MIT |
+| `uvicorn` | 0.56.0 | BSD-3-Clause |
+| `httpx` | 0.29.0 | BSD-3-Clause |
+| `pytest` | 9.2.0 | MIT |

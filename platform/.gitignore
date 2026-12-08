@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.DS_Store
+
+# 真实的角色成员文件（含 GitHub 用户名）只保存在本地；仓库只保留示例
+env/*.json
+!env/members.example.json
