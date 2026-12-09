@@ -3,9 +3,9 @@
 > 适用对象：业务发起人、PO、架构师、开发负责人、发布负责人、平台管理员
 > 基线：AI-DLC 方法论（Ideation → Inception → Construction → Operation），关键节点按 `awslabs/aidlc-workflows` v2.11.5
 > 配置单一事实来源：[`platform/config/aidlc.config.json`](../platform/config/aidlc.config.json)（看板列、字段、视图、Gate 规则都由它定义）
-> 本手册已按一个 GitHub Free 沙箱 org 中端到端实跑（下文称“参考运行”）的结果更新。文中出现的 issue / PR 编号均指参考运行中的编号，仅作示例。实跑中发现并修复的问题见第 10 节。
+> 本手册已按一个 GitHub Free 测试组织中端到端实跑（下文称“参考运行”）的结果更新。文中出现的 issue / PR 编号均指参考运行中的编号，仅作示例。
 > 目录约定：下文的 `bootstrap/...`、`config/...`、`env/...` 命令在本 sample 仓库的 `platform/` 目录下执行；`tools/...` 命令在项目仓库（由 `project-template/` 生成）中执行。
-> 相关文档：[演示剧本](demo-runbook.md) · [UI 手工步骤清单](ui-checklist.md) · [迁移到企业 GHEC](ghec-migration.md)
+> 相关文档：[UI 手工步骤清单](ui-checklist.md) · [迁移到 GitHub Enterprise Cloud](ghec-migration.md) · [自动化契约](contract.md)
 
 ---
 
@@ -47,7 +47,7 @@
 | **代码 Gate** | 开发负责人对代码 PR 做 **PR Review → Approve** | 开发负责人点 Merge | 分支规则要求所有 PR 至少 1 个批准（含 Code Owners）；AI 的 PR 由 bot 署名，人可以批准 |
 | **上线 Gate** | 发布负责人在 Actions 中 **Review deployments → Approve** | — | `production` 环境的 required reviewers = `aidlc-release` |
 
-> 默认分支 ruleset（`aidlc-default-branch`）要求**所有 PR 至少 1 个批准（含 Code Owners）**、禁止 force push 与删除。**当前没有把 CI 设为必需检查**，企业环境建议补上（见 `ghec-migration.md` 第 3.7 节）。
+> 默认分支 ruleset（`aidlc-default-branch`）要求**所有 PR 至少 1 个批准（含 Code Owners）且 CI（`pytest`）通过**；新推送会让已有批准失效，最后一次推送必须由推送者以外的人批准；禁止 force push 与删除。
 > 由于文档 Gate 的审批发生在 Intent 评论里（而不是 PR Review），GitHub App 被加为 ruleset 的 **bypass actor（仅限合并 PR 时）**，这样 `/approve` 后它才能合并产物 PR。App 不能直接 push 到默认分支。
 
 ### 2.2 为什么 AI 必须用 bot 身份
@@ -73,7 +73,7 @@
 | 6 | 🤖 设计与拆分（design_ai） | AI | 领域设计、Unit 拆分、Bolt 计划（2.6–2.9） | 产物 PR 就绪 → 7 |
 | 7 | 👤 设计&Bolt评审（gate_design） | **架构师 + PO** | 评审设计与 Bolt 计划 | 两个角色都 `/approve` → 8，并**自动创建 Unit 子 issue、设置 Bolt**（合并前会校验 `units.json`） |
 | 8 | 🤖 Bolt构建中（build_ai） | AI | 按 Unit 生成代码与测试（3.1–3.5） | AI 开代码 PR → 9 |
-| 9 | 👤 代码评审（gate_code） | **开发负责人** | Review AI 生成的 PR | PR Approve + Merge → 10（CI 在每个 PR 上运行，建议设为必需检查）；Request changes → 8（Revision +1） |
+| 9 | 👤 代码评审（gate_code） | **开发负责人** | Review AI 生成的 PR | PR Approve + Merge → 10（CI 是合并的必需检查）；Request changes → 8（Revision +1） |
 | 10 | 🧪 构建测试（test） | CI | 构建与测试（3.6–3.7） | 合并到 main 触发 `deploy.yml` → 11 |
 | 11 | 👤 上线审批（gate_release） | **发布负责人** | 审批 production 部署 | 环境审批通过并部署成功 → 12；被拒绝或失败 → 回到 10 |
 | 12 | 📈 运行反馈（operate） | 业务 + 运维 | 运行、验收、反馈新需求 | 业务 `/done` → 13；问题提 Incident，形成新 Intent |
@@ -92,7 +92,7 @@
 
 | 指令 | 何时可用 | 效果 |
 |---|---|---|
-| `/approve` | 当前列是 👤 文档 Gate，且你属于该 Gate 的 team | 给你所属的 team 打 `gate:approved:<team>` 标签；所有要求的 team 都批准后：把 issue 评论中的答案写回产物 PR 的 `questions.md`（第 5 节）→ 合并产物 PR → Intent 进入下一列、Gate Decision = Approved、Revision 归零。设计 Gate 通过时自动创建 Unit |
+| `/approve` | 当前列是 👤 文档 Gate，且你属于该 Gate 的 team | 先校验产物 PR（本仓库分支、由 AI 身份创建、只改动本阶段产物目录），再由 bot 记录你所属 team 的批准（含 Revision 和 PR 的 commit；`gate:approved:<team>` 标签只用于展示）；所有要求的 team 都对同一个 commit 批准后：把 issue 评论中的答案写回产物 PR 的 `questions.md`（第 5 节）→ 按批准时的 commit 锁定合并产物 PR → Intent 进入下一列、Gate Decision = Approved、Revision 归零。设计 Gate 通过时自动创建 Unit |
 | `/changes <原因>` | 同上 | 退回上一个 🤖 列，Revision +1，Gate Decision = Changes Requested；开发者重跑 runner，AI 会读取你写的原因 |
 | `/accept-as-is` | Revision ≥ 3（`accept_as_is_after_revisions`） | 等同 `/approve`，Gate Decision = Accepted as-is（对齐 v2 规则：反复修改 3 次后可接受现状） |
 | `/reject` | 仅 Go/No-Go | Intent → ✅ 完成，Gate Decision = Rejected，加 `aidlc:rejected`，关闭 PR 与 issue |
@@ -284,22 +284,7 @@ python3 bootstrap/setup_app_secrets.py --org <ORG> --app-id <APP_ID> --key-file 
 
 ---
 
-## 10. 参考运行中发现并修复的问题
-
-| # | 现象 | 原因 | 修复 | 位置 |
-|---|---|---|---|---|
-| 1 | 新建项目时出现两个同名 Project | 复制 Project 的请求超时，但服务端其实已完成，脚本自动重试又复制了一次 | 写操作不再自动重试；复制超时后先按标题查找 | `platform/bootstrap/gh.py`、`project_ops.py` |
-| 2 | 在上一个 Gate 回答的问题（Q10/Q11），下一阶段 AI 仍当作待定 | runner 只读取本阶段的评论 | 读取 issue 全部历史中的答案，交给每个阶段 | runner `collect_answers` |
-| 3 | 不同阶段都有 Q1，`Q1: A` 有歧义 | 每个阶段从 Q1 重新编号 | 问题编号在 Intent 内全局唯一 | AI 规则与问题格式 |
-| 4 | 合并进 main 的 `questions.md` 中 `[Answer]:` 是空的 | 人在 issue 评论里回答，没有写回文件 | Gate 通过时写回答案再合并；问题全部答完时移除 `needs-answers` | `gate-command.js` |
-| 5 | 合并平台 chore PR 也弹出 production 上线审批 | `deploy.yml` 在任何非文档推送时都进入审批 | 没有处于「🧪 构建测试」的卡片时跳过审批 | `deploy.yml` |
-| 6 | 仓库由模板生成后的首次提交，部署流程报错 | 此时 bootstrap 还没写入仓库变量 | 仓库变量缺失时跳过 | `deploy.yml` |
-| 7 | 本机有 pre-push 合规检查时 runner 无法自动推送 | runner 默认直接 push | 增加手动推送模式（`--manual-push` + `publish`） | runner |
-
-
----
-
-## 11. 已知限制（GitHub 平台层面）
+## 10. 已知限制（GitHub 平台层面）
 
 | 限制 | 影响 / 对策 |
 |---|---|

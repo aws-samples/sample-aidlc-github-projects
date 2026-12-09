@@ -6,12 +6,12 @@
 
 > **示例代码**：本仓库是亚马逊云科技博客的配套示例，用于学习和评估，不是受支持的产品，也不是可直接用于生产的平台。用于真实项目前，请在自己的环境中审查、调整并完成安全测试（见[安全注意事项](#安全注意事项)）。
 
-本示例演示如何在 **GitHub Projects（v2）** 上运行 **AI-DLC 2.0（AI-Driven Development Life Cycle）**：业务和研发共用**一张看板**，AI 负责生成，人通过 GitHub 原生机制审批每一个关键节点。
+很多传统企业已经用 GitHub 托管代码、协作开发，但内部研发流程并不规范，也没有业务和研发共用的敏捷看板：需求靠邮件和表格传递，一个需求什么时候进入下一步、由谁确认，往往由各个团队自行约定。本示例把两样东西组合起来：**GitHub Projects（v2）** 提供标准化的研发管理平台，与代码、Issue、Pull Request 在同一处；**AI-DLC 2.0（AI-Driven Development Life Cycle）** 提供看板的设计方法：看板分几列、卡片什么时候流转、每一步由 AI 还是由人完成、哪些节点必须由人审批。最终业务和研发共用**一张看板**，AI 负责生成，人通过 GitHub 原生机制审批每一个关键节点。
 
 - **一张板，两种人**：看板的列就是 AI-DLC 的关键节点，“🤖 AI 执行”和“👤 人工 Gate”交替出现，一眼看出工作卡在谁身上。
 - **AI 产出、人审批**：AI 生成立项、需求、设计文档和代码，以 GitHub App bot 的身份提交 PR；审批只能由对应 GitHub team 的成员完成。
 - **Gate 可强制、可审计**：审批不靠拖卡片。文档 Gate 用 Issue 评论指令（`/approve`、`/changes`、`/reject` 等），由 workflow 校验评论人所属 team；代码 Gate 是受 ruleset 保护的 PR Review；上线 Gate 是 GitHub Actions 的环境审批。
-- **AI 可替换**：看板、Gate、产物格式与具体 AI 工具无关。本示例支持 **Kiro CLI**（在开发者本机运行）和 **GitHub Copilot cloud agent**（在 GitHub 上运行），切换只改一个仓库变量。
+- **AI 可替换**：看板、Gate、产物格式与具体 AI 工具无关。本示例使用 **Kiro CLI**（在开发者本机运行），并以 **GitHub Copilot cloud agent** 为例提供了替换路径（改一个仓库变量即可）；其他支持 Agent Skills 规范的 AI 工具，按其要求的目录放置 skill 后也可以使用。
 - **可复用**：一条命令为新倡议生成完整配置的仓库 + 看板；列、字段、视图、标签、Gate 规则都定义在一个 JSON 配置文件里。
 
 示例产品是虚构的 **会员积分系统**（Python FastAPI）。模板中只有 `/health` 骨架，功能由 AI 按 Unit 逐个生成。
@@ -52,7 +52,7 @@ project-template/          GitHub 模板仓库的源码，每个新项目由它�
   aidlc/rules/               AI 规则单一来源（生成 Kiro steering、AGENTS.md、Copilot 指令）
   aidlc/upstream/v2.11.5/    awslabs/aidlc-workflows v2.11.5 部分文件的原样副本（MIT-0）
   app/ tests/ tests-js/      FastAPI 示例骨架与测试
-docs/                      落地手册、GHEC + Copilot 迁移指南、UI 清单、演示剧本、自动化契约
+docs/                      落地手册、GHEC + Copilot 迁移指南、UI 清单、自动化契约
 ```
 
 `project-template/` 需要**单独推送为一个仓库**（例如 `<your-org>/aidlc-project-template`）并标记为 template repository——GitHub 模板总是以整个仓库为单位。`platform/bootstrap/publish_template.sh` 会打印这一步的完整命令（只打印，不执行）。
@@ -62,10 +62,10 @@ docs/                      落地手册、GHEC + Copilot 迁移指南、UI 清�
 - 一个你拥有 **Organization owner** 权限的 GitHub 组织。GitHub Free 可用于评估，但项目仓库需为 **public**（Free 计划下 private 仓库不支持 rulesets 与环境 required reviewers）；GitHub Team / Enterprise Cloud 可用 private 仓库。
 - Python 3.11+（bootstrap 与 runner 只用标准库）、`git`、`openssl`。
 - [GitHub CLI](https://cli.github.com/) 2.48 及以上，并具备 `project`、`admin:org` scope：`gh auth refresh -h github.com -s project,admin:org`。
-- AI：开发者本机已安装并登录 **Kiro CLI**（`kiro-cli login`），或组织已开通 **GitHub Copilot cloud agent**（GHEC + Copilot Business/Enterprise）。
+- AI：一个负责生成产物和代码的 AI 编码工具。本示例使用 **Kiro CLI**（开发者本机已安装并登录：`kiro-cli login`）；也可以换成其他 AI 工具，例如 **GitHub Copilot cloud agent**（需要组织开通 Copilot Business/Enterprise 并启用 cloud agent），见[选择 AI](#选择-ai)。
 - 至少两个 GitHub 账号，用于演示业务侧与工程侧 Gate 的职责分离。
 
-> GitHub Models（`actions/ai-inference` + `models: read`）已于 2026-07-30 退役，本示例不使用它；AI 由 Kiro CLI 或 Copilot cloud agent 提供。
+> GitHub Models（`actions/ai-inference` + `models: read`）已于 2026-07-30 退役，本示例不使用它；AI 由开发者选用的 AI 编码工具提供（本示例为 Kiro CLI）。
 
 ## 快速开始
 
@@ -113,14 +113,15 @@ python3 tools/aidlc.py run 1 --dry-run --offline    # 离线演练，不访问 G
 
 ## 选择 AI
 
-| | Kiro CLI | GitHub Copilot cloud agent |
+| 维度 | 本文环境 | 可选 Agent（以 GitHub Copilot 为例） |
 |---|---|---|
+| AI 工具 | Kiro CLI | GitHub Copilot cloud agent |
 | 设置 | 仓库变量 `AIDLC_AI_AGENT=Kiro` | `AIDLC_AI_AGENT=Copilot`（或单次 `--agent copilot`） |
 | AI 在哪里运行 | 开发者本机，`kiro-cli chat --no-interactive` | GitHub 托管的 Copilot 环境 |
 | `run <N>` 做什么 | 调用 Kiro 生成，runner 提交、推送、开 PR、推进看板 | 在 issue 上贴出完整的阶段任务说明并指派给 `@copilot`；文档阶段由 `finalize <N>` 推进到 Gate，代码 PR 由 `code-pr.yml` 推进 |
 | AI 规则 | `.kiro/steering/aidlc.md` | `AGENTS.md`、`.github/copilot-instructions.md` |
 
-规则文件都由 `tools/sync_ai_rules.py` 从 `project-template/aidlc/rules/aidlc-core.md` 生成。从 GitHub Free + Kiro 沙箱迁移到 GHEC + Copilot 的步骤见 `docs/ghec-migration.md`。
+规则文件都由 `tools/sync_ai_rules.py` 从 `project-template/aidlc/rules/aidlc-core.md` 生成。从 GitHub Free 评估环境迁移到 GitHub Enterprise Cloud（并可选换用 Copilot）的步骤见 `docs/ghec-migration.md`。
 
 ## 测试
 
@@ -134,7 +135,7 @@ cd project-template && python3 -m venv /tmp/aidlc-venv && /tmp/aidlc-venv/bin/pi
 ## 限制与适用范围
 
 - **GitHub 计划差异。** 在 GitHub Free 上，分支保护、必需审查人和部署审批规则只对 **public** 仓库生效，因此本示例的测试环境使用 public 仓库。按 [GitHub's plans](https://docs.github.com/en/get-started/learning-about-github/githubs-plans) 的说明，private 仓库的分支保护和必需审查人从 GitHub Team 起提供，部署审批规则需要 GitHub Enterprise。在 private 仓库上强制执行这些 Gate，需要相应的付费计划。
-- **审批的强制边界。** 组织和仓库管理员默认可以绕过部分保护规则，上线审批中任意 1 名审批人批准即可通过。生产环境建议开启“禁止自审”，收紧绕过名单，并把 CI 设为合并的必需检查。
+- **审批的强制边界。** 组织和仓库管理员默认可以绕过部分保护规则，上线审批中任意 1 名审批人批准即可通过。bootstrap 默认已禁止部署触发者自审，并把 CI 设为合并的必需检查；用于生产时还应收紧绕过名单。
 - **本机 AI 的权限。** `aidlc-board` skill 只限制 AI 提交哪些路径，不限制 AI 在开发者本机能执行什么操作，应在专用的工作目录或开发机上运行，GitHub App 私钥也只发给少数负责驱动 AI 的开发者。
 - **组织级共享的审批 team。** 同一组织内的所有项目使用同一组 5 个审批 team，不同事业部需要不同审批人时，需要拆分组织或扩展配置。
 - **Copilot 路径尚未实测。** [选择 AI](#选择-ai) 中的 Copilot 行为均来自 GitHub 文档，尚未端到端实测；启用 SAML SSO 或 Enterprise Managed Users 的组织，还需要验证令牌授权和 App 对组织级 Project 的访问。
@@ -166,7 +167,6 @@ cd project-template && python3 -m venv /tmp/aidlc-venv && /tmp/aidlc-venv/bin/pi
 | [`docs/playbook.md`](docs/playbook.md) | 所有角色、平台管理员 | 角色与职责分离、13 列、Gate 指令、澄清问题、日常操作、切换 AI、修改流程、已知限制 |
 | [`docs/ghec-migration.md`](docs/ghec-migration.md) | 平台管理员、企业 IT | 迁移到 GHEC + Copilot：前置条件、App 权限、部署命令、试点验证项、回滚 |
 | [`docs/ui-checklist.md`](docs/ui-checklist.md) | 平台管理员 | API 不支持的 UI 手工步骤（约 5 分钟） |
-| [`docs/demo-runbook.md`](docs/demo-runbook.md) | 演示人 | 基于会员积分系统场景的 20–25 分钟演示剧本 |
 | [`docs/contract.md`](docs/contract.md) | 贡献者 | bootstrap 脚本、workflows 与 runner 之间的自动化契约 |
 | [`platform/README.md`](platform/README.md) | 平台管理员 | 脚本说明与关键设计决定 |
 | [`project-template/README.md`](project-template/README.md) | 项目团队 | runner 命令、Gate 指令、AI 规则 |

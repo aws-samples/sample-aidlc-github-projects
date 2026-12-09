@@ -10,9 +10,8 @@ AI-DLC 2.0（AI-Driven Development Lifecycle）在 GitHub Projects v2 上的平�
 | 文档 | 给谁 | 内容 |
 |---|---|---|
 | [`docs/playbook.md`](../docs/playbook.md) | 所有角色、平台管理员 | 落地手册：角色与职责分离、13 列、Gate 指令、澄清问题与答案台账、日常操作（含手动推送模式）、切换 AI、改流程、平台变更走 PR、实跑中修复的问题、已知限制 |
-| [`docs/demo-runbook.md`](../docs/demo-runbook.md) | 演示人 | 20–25 分钟演示剧本：演示前检查、分幕操作与讲解要点、AI 生成慢时的兜底、常见问题 |
 | [`docs/ui-checklist.md`](../docs/ui-checklist.md) | 平台管理员 | API 不支持的 UI 手工步骤（约 5 分钟）与内置 workflows 关闭检查 |
-| [`docs/ghec-migration.md`](../docs/ghec-migration.md) | 平台管理员、企业 IT | 迁移到 GitHub Enterprise Cloud + Copilot：前置条件、GitHub App 权限、部署命令、Copilot 端到端流程、试点验证项、回滚、沙箱与企业环境差异 |
+| [`docs/ghec-migration.md`](../docs/ghec-migration.md) | 平台管理员、企业 IT | 迁移到 GitHub Enterprise Cloud + Copilot：前置条件、GitHub App 权限、部署命令、Copilot 端到端流程、试点验证项、回滚、评估环境与企业环境差异 |
 
 - 配置：[`config/aidlc.config.json`](config/aidlc.config.json) —— 看板列、字段、视图、标签、teams、Gate 规则
 - 项目模板：同级目录 [`../project-template/`](../project-template/)（Issue 表单、CODEOWNERS、Actions、AI runner）。**它需要单独推送为 `<your-org>/aidlc-project-template` 并标记为 template repository**，见下文第 1 步。

@@ -8,9 +8,14 @@
 > supported product or a production-ready platform. Review, adapt and security-test it in your own environment before
 > using it with real projects (see [Security considerations](#security-considerations)).
 
-This sample shows how to run the **AI-Driven Development Life Cycle (AI-DLC) 2.0** on **GitHub Projects (v2)** so that
-business stakeholders and engineers share **one board**, AI agents do the generation work, and humans approve every
-key decision through native GitHub controls.
+Many traditional enterprises already host code and collaborate on GitHub, but their internal development process is
+not standardized and there is no agile board that business and engineering share: requirements travel by email and
+spreadsheets, and when a requirement moves to the next step, and who confirms it, is left to each team. This sample
+combines two things: **GitHub Projects (v2)** provides a standard development management platform next to the code,
+issues and pull requests, and the **AI-Driven Development Life Cycle (AI-DLC) 2.0** provides the method for designing
+the board: which columns it has, when a card moves on, which steps the AI performs and which ones a person must
+approve. The result is **one board** shared by business stakeholders and engineers, with AI agents doing the
+generation work and humans approving every key decision through native GitHub controls.
 
 - **One board, two audiences**: the board columns are the AI-DLC checkpoints. "🤖 AI" columns alternate with
   "👤 human gate" columns, so everyone can see who the work is waiting on.
@@ -19,9 +24,10 @@ key decision through native GitHub controls.
 - **Enforceable, auditable gates**: approvals are not done by dragging cards. Document gates use issue comment commands
   (`/approve`, `/changes`, `/reject`, ...) that a workflow verifies against team membership; the code gate is a normal
   pull request review protected by a ruleset; the release gate is a GitHub Actions environment approval.
-- **Pluggable AI agent**: the board, gates and artifact layout do not depend on the AI tool. This sample supports
-  **Kiro CLI** (runs on the developer machine) and **GitHub Copilot cloud agent** (runs on GitHub). Switching is a
-  single repository variable.
+- **Pluggable AI agent**: the board, gates and artifact layout do not depend on the AI tool. This sample uses
+  **Kiro CLI** (runs on the developer machine) and includes a replacement path using **GitHub Copilot cloud agent** as
+  an example (a single repository variable). Other tools that support the Agent Skills specification can be used by
+  placing the skill in the directory they read.
 - **Repeatable**: one command creates a fully configured repository + board for a new initiative. The whole process
   (columns, fields, views, labels, gate rules) is defined in one JSON configuration file.
 
@@ -77,7 +83,7 @@ project-template/          Source of the GitHub template repository used for eve
   aidlc/rules/               AI rules (single source for Kiro steering, AGENTS.md, Copilot instructions)
   aidlc/upstream/v2.11.5/    Verbatim subset of awslabs/aidlc-workflows v2.11.5 (MIT-0)
   app/ tests/ tests-js/      Example FastAPI skeleton and tests
-docs/                      Guides (Chinese): playbook, GHEC + Copilot migration, UI checklist, demo runbook, automation contract
+docs/                      Guides (Chinese): playbook, GHEC + Copilot migration, UI checklist, automation contract
 ```
 
 `project-template/` is **pushed as its own repository** (for example `<your-org>/aidlc-project-template`) and marked as a
@@ -93,15 +99,15 @@ GitHub template repository, because GitHub templates always cover a whole reposi
 - Python 3.11+ (bootstrap scripts and runner use only the standard library), `git`, `openssl`.
 - [GitHub CLI](https://cli.github.com/) 2.48 or later, authenticated with the `project` and `admin:org` scopes:
   `gh auth refresh -h github.com -s project,admin:org`.
-- An AI agent:
-  - **Kiro CLI** installed and signed in on the developer machine (`kiro-cli login`), or
-  - **GitHub Copilot cloud agent** (GitHub Enterprise Cloud with Copilot Business or Enterprise, cloud agent enabled
-    by policy).
+- An AI coding agent that generates artifacts and code. This sample uses **Kiro CLI**, installed and signed in on
+  the developer machine (`kiro-cli login`). Other agents can be used instead, for example **GitHub Copilot cloud
+  agent** (Copilot Business or Enterprise with the cloud agent enabled by policy); see
+  [Choosing the AI agent](#choosing-the-ai-agent).
 - At least two people (GitHub accounts) to demonstrate separation of duties between business-side and
   engineering-side gates.
 
 > GitHub Models (`actions/ai-inference` with `models: read`) was retired by GitHub on 2026-07-30, so this sample does
-> not use it. Generation is done by Kiro CLI or Copilot cloud agent.
+> not use it. Generation is done by the AI coding agent you choose (Kiro CLI in this sample).
 
 ## Getting started
 
@@ -176,15 +182,16 @@ All commands below are run from the `platform/` directory unless noted. Every sc
 
 ## Choosing the AI agent
 
-| | Kiro CLI | GitHub Copilot cloud agent |
+| Dimension | This sample | Alternative agent (GitHub Copilot as an example) |
 |---|---|---|
+| AI tool | Kiro CLI | GitHub Copilot cloud agent |
 | Setting | Repository variable `AIDLC_AI_AGENT=Kiro` | `AIDLC_AI_AGENT=Copilot` (or `--agent copilot` per run) |
 | Where the AI runs | Developer machine, `kiro-cli chat --no-interactive` | GitHub-hosted Copilot environment |
 | What `run <N>` does | Runs Kiro, then the runner commits, pushes, opens the PR and moves the card | Posts a full stage brief on the issue and assigns it to `@copilot`; `finalize <N>` moves document stages to the gate, `code-pr.yml` handles code PRs |
 | AI rules | `.kiro/steering/aidlc.md` | `AGENTS.md`, `.github/copilot-instructions.md` |
 
 All rule files are generated from `project-template/aidlc/rules/aidlc-core.md` by `tools/sync_ai_rules.py`.
-See `docs/ghec-migration.md` for moving from a GitHub Free sandbox with Kiro to GitHub Enterprise Cloud with Copilot.
+See `docs/ghec-migration.md` for moving from a GitHub Free evaluation organization to GitHub Enterprise Cloud (optionally with Copilot).
 
 ## Customize the process
 
@@ -208,7 +215,7 @@ validates every GraphQL document against the live GitHub schema.
 ## Limitations and scope
 
 - **GitHub plan.** On GitHub Free, branch protection, required reviewers and deployment protection rules are only enforced on **public** repositories, so the sample's test environment used public repos. For private repositories, branch protection and required reviewers need GitHub Team or above, and deployment protection rules need GitHub Enterprise (see [GitHub's plans](https://docs.github.com/en/get-started/learning-about-github/githubs-plans)). Running the gates on private repositories therefore requires one of those plans.
-- **How strictly approvals are enforced.** Organization and repository admins can bypass some protection rules by default, and any one required reviewer can approve a deployment. In production, enable "prevent self-review", keep the ruleset bypass list minimal, and make CI a required status check.
+- **How strictly approvals are enforced.** Organization and repository admins can bypass some protection rules by default, and any one required reviewer can approve a deployment. The bootstrap scripts forbid self-approval of deployments and make CI a required status check by default; in production, also keep the ruleset bypass list minimal.
 - **Local AI permissions.** The `aidlc-board` skill only restricts *which paths are committed*; it does not restrict what the AI can do on the developer's machine. Run it in a dedicated working directory or development machine, and give the GitHub App private key only to the few developers who drive the AI.
 - **Organization-wide approval teams.** All projects in an organization share the same five approval teams. If different business units need different approvers, split organizations or extend the configuration to assign teams per project.
 - **GitHub Copilot path not yet validated.** The Copilot behaviors described in [Choosing the AI agent](#choosing-the-ai-agent) come from GitHub documentation and have not been tested end to end. Organizations using SAML SSO or Enterprise Managed Users should also verify token authorization and the App's access to organization Projects.
@@ -271,7 +278,6 @@ GitHub App, delete the `AIDLC_APP_PRIVATE_KEY` organization secret and the `AIDL
 | [`docs/playbook.md`](docs/playbook.md) | All roles, platform admins | Roles and separation of duties, the 13 columns, gate commands, clarification questions, daily operations, switching AI, changing the process, known limitations |
 | [`docs/ghec-migration.md`](docs/ghec-migration.md) | Platform admins, enterprise IT | GitHub Enterprise Cloud + Copilot: prerequisites, App permissions, deployment commands, pilot checklist, rollback |
 | [`docs/ui-checklist.md`](docs/ui-checklist.md) | Platform admins | UI-only steps not covered by the API (about 5 minutes) |
-| [`docs/demo-runbook.md`](docs/demo-runbook.md) | Presenters | A 20–25 minute demo script based on the loyalty points scenario |
 | [`docs/contract.md`](docs/contract.md) | Contributors | Contract between the bootstrap scripts, the workflows and the runner |
 | [`platform/README.md`](platform/README.md) | Platform admins | Script reference and key design decisions |
 | [`project-template/README.md`](project-template/README.md) | Project teams | Runner commands, gate commands, AI rules |

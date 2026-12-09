@@ -1,8 +1,8 @@
-# 迁移到企业 GitHub Enterprise Cloud（GHEC）
+# 从评估环境迁移到 GitHub Enterprise Cloud（GHEC）
 
-> 目标：把在沙箱 org（GitHub Free，AI = Kiro CLI）中验证过的 AI-DLC 看板，部署到你的 GitHub Enterprise Cloud（GHEC）组织，AI 换成 GitHub Copilot（也可以继续使用 Kiro CLI）。
+> 目标：把在 GitHub Free 评估组织（AI = Kiro CLI）中验证过的 AI-DLC 看板，部署到你的 GitHub Enterprise Cloud（GHEC）组织；AI 可以继续使用 Kiro CLI，也可以换成 GitHub Copilot 等其他工具，本文以 Copilot 为例。
 > 看板、Gate、产物格式都不需要修改，变化的只有“谁来生成产物和代码”以及几项组织级设置。
-> 涉及 Copilot 计费、功能是否 GA、区域可用性的内容，请以 GitHub 官方文档为准；文中标注“需试点验证”的地方，沙箱里没有实测。
+> 涉及 Copilot 计费、功能是否 GA、区域可用性的内容，请以 GitHub 官方文档为准；文中标注“需试点验证”的地方，参考运行中没有实测。
 
 ---
 
@@ -16,11 +16,11 @@
 | 4 | 策略：**Copilot code review** 已开启 | Org → Settings → Copilot → Policies |
 | 5 | **GitHub Actions 已启用**，并允许使用以下 actions | Org → Settings → Actions → General。如果设置了“只允许指定的 actions”，需要放行 `actions/checkout`、`actions/setup-python`、`actions/create-github-app-token`、`actions/github-script` |
 | 6 | **Issue Types、sub-issues** 可用 | GHEC 支持。由 `setup_org.py` 创建 |
-| 7 | 本机工具：Python 3.11+、`gh` CLI（建议最新版本；沙箱使用 2.106，runner 依赖 `gh issue edit --add-assignee @copilot`）、git | `gh --version` |
+| 7 | 本机工具：Python 3.11+、`gh` CLI（建议最新版本；参考运行使用 2.106，runner 依赖 `gh issue edit --add-assignee @copilot`）、git | `gh --version` |
 | 8 | **SSO 授权**：如果 org 启用了 SAML SSO，执行人的 `gh` 令牌必须获得 SSO 授权 | `gh auth login` 走浏览器流程时按提示 *Authorize*；或在 GitHub → Settings → Applications → Authorized OAuth Apps → GitHub CLI 中对该 org 授权。PAT 需要在 Settings → Developer settings → Tokens 中对 org 点 **Configure SSO → Authorize**。GitHub App 的安装令牌不需要 SSO 授权 |
 | 9 | 角色名单（职责分离） | 业务发起人、PO、架构师、开发负责人、发布负责人各 1 名以上。**同一个人不要同时承担业务侧（业务发起人/PO）和工程侧（架构师/开发负责人/发布负责人）的 Gate** |
 
-> 如果企业使用 **Enterprise Managed Users（EMU）** 或 **GHE.com 数据驻留**：runner 支持用 `AIDLC_GITHUB_API` 指定 API 地址，`gh` 支持 `GH_HOST`，但沙箱没有在这些环境中实测，**需试点验证**。
+> 如果企业使用 **Enterprise Managed Users（EMU）** 或 **GHE.com 数据驻留**：runner 支持用 `AIDLC_GITHUB_API` 指定 API 地址，`gh` 支持 `GH_HOST`，但参考运行没有在这些环境中实测，**需试点验证**。
 
 ## 2. 创建 GitHub App（AI 的身份，约 5 分钟，UI 操作）
 
@@ -54,8 +54,8 @@ AI-DLC 要求“AI 产出、人审批”：runner 和 Actions 使用这个 App �
 
 ```bash
 # 获取本 sample 仓库（platform/ 与 project-template/ 都在其中）
-git clone <this-sample-repo-url> aidlc-github-projects
-cd aidlc-github-projects/platform
+git clone https://github.com/aws-samples/sample-aidlc-github-projects.git
+cd sample-aidlc-github-projects/platform
 
 gh auth login                                    # 选择 GitHub.com，并完成 SSO 授权
 gh auth refresh -h github.com -s project,admin:org,repo,workflow
@@ -123,18 +123,17 @@ python3 bootstrap/new_project.py --org <ORG> --repo <repo-name> --title "<项目
 
 - `--visibility private`（或 `internal`）：GHEC 上 private 仓库支持 rulesets 和 environment required reviewers。参考运行用 public 仓库只是因为 GitHub Free 的限制。
 - `--ai-agent Copilot`：仓库变量 `AIDLC_AI_AGENT=Copilot`，新卡片的 `AI Agent` 字段显示 Copilot。
-- `production` 环境默认禁止触发部署的人自己审批。参考运行中演示者同时是开发负责人和发布负责人，所以使用了 `--allow-self-review`；正式环境不要加这个参数。
+- `production` 环境默认禁止触发部署的人自己审批。参考运行中同一个账号同时担任开发负责人和发布负责人，所以使用了 `--allow-self-review`；正式环境不要加这个参数。
 - 脚本可以重复执行：已存在的资源会跳过或按配置补齐，适合处理“中途失败”的情况。参考运行实测耗时约 1 分钟。
 
 ### 3.7 项目仓库的补充设置（UI，约 3 分钟）
 
-bootstrap 没有自动配置以下几项，在新仓库中手工设置：
+bootstrap 没有自动配置以下几项，在新仓库中手工设置（CI 必需检查已由 bootstrap 自动配置）：
 
 1. **自动请求 Copilot code review**：仓库 → Settings → Rules → Rulesets → `aidlc-default-branch` → 勾选 **Automatically request Copilot code review**（可同时勾选 *Review new pushes*）→ Save。
    **不要**开启 “Allow Copilot approvals to count toward merge requirements”，人工批准才是代码 Gate。
-2. **把 CI 设为必需检查（建议）**：同一个 ruleset → 勾选 **Require status checks to pass** → 添加 `pytest`（来自 `ci.yml`）。当前 bootstrap 创建的 ruleset 只要求 1 个人工批准（含 Code Owners），没有强制 CI 通过。
-3. **Copilot 开的 PR 能否自动运行 Actions**：默认情况下，Copilot cloud agent 开的 PR 触发的 workflows 需要有写权限的人点 **Approve and run workflows**，`code-pr.yml` 在此之前不会把 Unit 推进到「👤 代码评审」。是否放开这一限制，请按 GitHub 官方文档和企业安全要求决定（**需试点验证**）。
-4. （可选）**Copilot cloud agent 的运行环境**：AI 写代码时需要安装 `requirements.txt` 中的依赖。如果企业启用了 Copilot 防火墙或使用私有包仓库，按需添加 `.github/workflows/copilot-setup-steps.yml` 或放行包仓库域名（**需试点验证**）。
+2. **Copilot 开的 PR 能否自动运行 Actions**：默认情况下，Copilot cloud agent 开的 PR 触发的 workflows 需要有写权限的人点 **Approve and run workflows**，`code-pr.yml` 在此之前不会把 Unit 推进到「👤 代码评审」。是否放开这一限制，请按 GitHub 官方文档和企业安全要求决定（**需试点验证**）。
+3. （可选）**Copilot cloud agent 的运行环境**：AI 写代码时需要安装 `requirements.txt` 中的依赖。如果企业启用了 Copilot 防火墙或使用私有包仓库，按需添加 `.github/workflows/copilot-setup-steps.yml` 或放行包仓库域名（**需试点验证**）。
 
 ### 3.8 开发人员本机
 
@@ -203,19 +202,19 @@ Copilot：开代码 PR ──► code-pr.yml：Unit → 👤 代码评审；rule
 
 回滚不影响已经合并进仓库的代码和文档，审批记录保留在 issue 评论和 PR 中。
 
-## 7. 沙箱 vs 企业环境差异
+## 7. 评估环境与企业环境差异
 
-| 维度 | 沙箱（已跑通） | 企业 GHEC | 迁移时要做什么 |
+| 维度 | 评估环境（参考运行） | 企业 GHEC | 迁移时要做什么 |
 |---|---|---|---|
-| GitHub 套餐 | GitHub Free 沙箱 org | GitHub Enterprise Cloud | — |
+| GitHub 套餐 | GitHub Free 组织 | GitHub Enterprise Cloud | — |
 | 仓库可见性 | public（Free 下 private 仓库不支持 rulesets / 环境审批） | private 或 internal | `new_project.py --visibility private` |
 | AI 工具 | Kiro CLI，在开发者本机运行 | Copilot cloud agent，在 GitHub 托管环境中运行 | `--ai-agent Copilot`；runner `run` + `finalize` |
 | AI 规则文件 | `.kiro/steering/aidlc.md` | `AGENTS.md`、`.github/copilot-instructions.md` | 同源生成，已包含在模板中，无需改动 |
-| AI 身份 | App `aidlc-bot-<sandbox-org>[bot]` 署名 commit 和 PR | 文档和代码 PR 的作者是 Copilot；评论、看板更新、合并仍由企业的 App 完成 | 创建企业自己的 App（第 2 节） |
+| AI 身份 | App `aidlc-bot-<your-org>[bot]` 署名 commit 和 PR | 文档和代码 PR 的作者是 Copilot；评论、看板更新、合并仍由企业的 App 完成 | 创建企业自己的 App（第 2 节） |
 | AI 代码初审 | 无（只有人工 Review） | Copilot code review，由 ruleset 自动请求 | 第 3.7 节第 1 步 |
 | 角色账号 | 2 个账号扮演 5 个角色（`<business-user>` = 业务发起人 + PO；`<engineering-user>` = 架构师 + 开发负责人 + 发布负责人） | 每个角色由真实人员担任，建议每个 team 至少 2 人 | `env/<your-team>.json` |
-| 发布自审 | 允许（演示者同时是开发和发布） | 禁止 | 默认（测试环境用 `--allow-self-review` 放开） |
-| CI 必需检查 | 未设置 | 建议设置 `pytest` 为必需检查 | 第 3.7 节第 2 步 |
+| 发布自审 | 允许（同一账号同时担任开发和发布负责人） | 禁止 | 默认（测试环境用 `--allow-self-review` 放开） |
+| CI 必需检查 | 已设置（`pytest`） | 同左 | 无需操作，bootstrap 自动配置 |
 | 部署 | 模拟部署（启动应用 + `/health` 冒烟测试） | 真实部署到 AWS | 替换 `deploy.yml` 中的 deploy job（例如使用 `aws-actions/configure-aws-credentials` 加 ECS/Lambda 部署）；部署到 AWS 中国区时考虑自建 runner |
 | 推送方式 | 默认由 runner 推送；有 pre-push 合规检查时用手动推送模式 | Copilot 路径由 Copilot 推送；本地 AI 路径按企业规范 | 按需使用 `--manual-push` / `publish` |
 | SSO | 无 | 通常启用 SAML SSO 或 EMU | 对 `gh` 令牌做 SSO 授权（第 1 节第 8 项） |
