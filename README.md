@@ -15,7 +15,8 @@ combines two things: **GitHub Projects (v2)** provides a standard development ma
 issues and pull requests, and the **AI-Driven Development Life Cycle (AI-DLC) 2.0** provides the method for designing
 the board: which columns it has, when a card moves on, which steps the AI performs and which ones a person must
 approve. The result is **one board** shared by business stakeholders and engineers, with AI agents doing the
-generation work and humans approving every key decision through native GitHub controls.
+generation work and humans approving every key decision through issue comment commands, pull request reviews and
+deployment approvals.
 
 - **One board, two audiences**: the board columns are the AI-DLC checkpoints. "🤖 AI" columns alternate with
   "👤 human gate" columns, so everyone can see who the work is waiting on.
@@ -215,7 +216,15 @@ validates every GraphQL document against the live GitHub schema.
 ## Limitations and scope
 
 - **GitHub plan.** On GitHub Free, branch protection, required reviewers and deployment protection rules are only enforced on **public** repositories, so the sample's test environment used public repos. For private repositories, branch protection and required reviewers need GitHub Team or above, and deployment protection rules need GitHub Enterprise (see [GitHub's plans](https://docs.github.com/en/get-started/learning-about-github/githubs-plans)). Running the gates on private repositories therefore requires one of those plans.
-- **How strictly approvals are enforced.** Organization and repository admins can bypass some protection rules by default, and any one required reviewer can approve a deployment. The bootstrap scripts forbid self-approval of deployments and make CI a required status check by default; in production, also keep the ruleset bypass list minimal.
+- **Differences from AI-DLC v2.** v2 has a human approval gate at the end of every stage and automated validation
+  gates between phases. This sample follows the v2.11.5 stage definitions with condensed rules and does not run the v2
+  workflow engine: human approvals are merged into five board gates (three document gates for ideation, requirements and
+  design, plus code review and release approval), and the automated validation gates are only partly replaced by checks
+  before merging, such as validating the Unit list before the design gate passes and requiring CI to pass before code
+  is merged.
+- **How strictly approvals are enforced.** The code and release gates use GitHub branch rules and environment
+  approvals; document gates are checked by the sample's workflow and then merged by the GitHub App, so they depend on
+  keeping the App private key safe. Organization and repository admins can bypass some protection rules by default, and any one required reviewer can approve a deployment. The bootstrap scripts forbid self-approval of deployments and make CI a required status check by default; in production, also keep the ruleset bypass list minimal.
 - **Local AI permissions.** The `aidlc-board` skill only restricts *which paths are committed*; it does not restrict what the AI can do on the developer's machine. Run it in a dedicated working directory or development machine, and give the GitHub App private key only to the few developers who drive the AI.
 - **Organization-wide approval teams.** All projects in an organization share the same five approval teams. If different business units need different approvers, split organizations or extend the configuration to assign teams per project.
 - **GitHub Copilot path not yet validated.** The Copilot behaviors described in [Choosing the AI agent](#choosing-the-ai-agent) come from GitHub documentation and have not been tested end to end. Organizations using SAML SSO or Enterprise Managed Users should also verify token authorization and the App's access to organization Projects.
